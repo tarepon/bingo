@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎱 BINGO</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px 36px;
+      color: #fff;
+      gap: 16px;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 8vw, 2.8rem);
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      background: linear-gradient(90deg, #f7c948, #ff6b6b, #a855f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* ── Draw Area ── */
+    .draw-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .current-ball {
+      width: 84px; height: 84px;
+      border-radius: 50%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      font-weight: 900; color: #1a1a2e;
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.45) 0%, #f7c948 50%, #c9920d 100%);
+      box-shadow: 0 0 24px rgba(247,201,72,0.45), 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .current-ball.empty {
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.08) 0%, #2a2a4a 100%);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .current-ball.pop { animation: ballPop 0.35s ease; }
+    @keyframes ballPop {
+      0%  { transform: scale(0.5); opacity: 0.3; }
+      65% { transform: scale(1.15); }
+      100%{ transform: scale(1); opacity: 1; }
+    }
+    .ball-letter { font-size: 0.72rem; line-height: 1.1; }
+    .ball-number { font-size: 1.85rem; line-height: 1; }
+
+    .draw-btn {
+      padding: 11px 34px;
+      font-size: 1rem; font-weight: 700;
+      border: none; border-radius: 50px; cursor: pointer;
+      background: linear-gradient(90deg, #a855f7, #ec4899);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(168,85,247,0.45);
+      transition: transform 0.1s, box-shadow 0.1s;
+      letter-spacing: 0.04em;
+    }
+    .draw-btn:hover  { transform: translateY(-2px); box-shadow: 0 6px 22px rgba(168,85,247,0.6); }
+    .draw-btn:active { transform: translateY(0); }
+    .draw-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .remaining { font-size: 0.78rem; opacity: 0.5; letter-spacing: 0.06em; }
+
+    /* ── History ── */
+    .history-wrap { width: 100%; max-width: 740px; }
+    .section-label { font-size: 0.7rem; opacity: 0.45; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+    .history-balls { display: flex; flex-wrap: wrap; gap: 5px; }
+    .h-ball {
+      width: 32px; height: 32px; border-radius: 50%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      font-weight: 700; color: #1a1a2e;
+    }
+    .h-ball .hl { font-size: 0.38rem; line-height: 1; }
+    .h-ball .hn { font-size: 0.64rem; line-height: 1; }
+    .h-ball.B { background: linear-gradient(135deg,#93c5fd,#3b82f6); }
+    .h-ball.I { background: linear-gradient(135deg,#f9a8d4,#ec4899); }
+    .h-ball.N { background: linear-gradient(135deg,#86efac,#22c55e); }
+    .h-ball.G { background: linear-gradient(135deg,#fde68a,#f59e0b); }
+    .h-ball.O { background: linear-gradient(135deg,#fca5a5,#ef4444); }
+
+    /* ── Rankings Panel ── */
+    .rankings {
+      display: none;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 12px 18px;
+      width: 100%; max-width: 740px;
+    }
+    .rankings.visible { display: block; }
+    .rank-list { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+    .rank-item {
+      display: flex; align-items: center; gap: 5px;
+      font-size: clamp(0.78rem, 2.5vw, 0.92rem);
+      font-weight: 700;
+    }
+    .rank-item .ri-lines { font-size: 0.7rem; opacity: 0.65; font-weight: 400; }
+
+    /* ── 4-Card Grid ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      width: 100%; max-width: 740px;
+    }
+
+    .player-card {
+      background: rgba(255,255,255,0.05);
+      border: 2px solid var(--p-border);
+      border-radius: 14px;
+      padding: 11px;
+      display: flex; flex-direction: column; gap: 7px;
+      transition: box-shadow 0.4s;
+    }
+    .player-card.has-bingo {
+      box-shadow: 0 0 22px rgba(var(--p-rgb), 0.35);
+    }
+
+    /* Card header */
+    .card-header {
+      display: flex; align-items: center;
+      justify-content: space-between;
+    }
+    .p-name {
+      font-size: clamp(0.85rem, 3vw, 1.15rem);
+      font-weight: 800;
+      color: var(--p-color);
+      letter-spacing: 0.04em;
+    }
+    .p-status { display: flex; align-items: center; gap: 4px; }
+    .p-rank  { font-size: clamp(0.8rem, 2.5vw, 1.05rem); }
+    .p-lines { font-size: clamp(0.55rem, 1.6vw, 0.75rem); opacity: 0.7; white-space: nowrap; }
+
+    /* BINGO column letters */
+    .bingo-cols {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .bingo-cols span {
+      text-align: center;
+      font-size: clamp(0.65rem, 2.1vw, 0.95rem);
+      font-weight: 900;
+      padding: 1px 0;
+    }
+    .bingo-cols span:nth-child(1) { color: #60a5fa; }
+    .bingo-cols span:nth-child(2) { color: #f472b6; }
+    .bingo-cols span:nth-child(3) { color: #4ade80; }
+    .bingo-cols span:nth-child(4) { color: #facc15; }
+    .bingo-cols span:nth-child(5) { color: #f87171; }
+
+    /* Cell grid */
+    .bingo-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .cell {
+      aspect-ratio: 1;
+      border-radius: 7px;
+      background: rgba(255,255,255,0.07);
+      border: 1.5px solid rgba(255,255,255,0.1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: clamp(0.52rem, 1.95vw, 0.98rem);
+      font-weight: 700;
+      position: relative; overflow: hidden;
+      min-width: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .cell.free {
+      background: linear-gradient(135deg, #4ade80, #22c55e);
+      border-color: #4ade80;
+      color: #1a1a2e;
+      font-size: clamp(0.36rem, 1.2vw, 0.6rem);
+      font-weight: 900;
+    }
+    .cell.marked {
+      background: var(--p-gradient);
+      border-color: var(--p-border);
+      color: #fff;
+    }
+    .cell.marked::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.25) 0%, transparent 65%);
+    }
+    .cell.mark-pop { animation: markPop 0.28s ease; }
+    @keyframes markPop {
+      0%  { transform: scale(0.65); }
+      60% { transform: scale(1.1); }
+      100%{ transform: scale(1); }
+    }
+    .cell.bingo-line {
+      background: linear-gradient(135deg,#fbbf24,#f59e0b) !important;
+      border-color: #fbbf24 !important;
+      color: #1a1a2e !important;
+      animation: cellGlow 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes cellGlow {
+      from { box-shadow: 0 0 5px rgba(251,191,36,0.5); }
+      to   { box-shadow: 0 0 14px rgba(251,191,36,0.95), 0 0 28px rgba(251,191,36,0.35); }
+    }
+
+    /* ── Controls ── */
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    .auto-btn {
+      padding: 10px 26px;
+      font-size: 0.9rem; font-weight: 700;
+      border: none; border-radius: 50px; cursor: pointer;
+      background: linear-gradient(90deg,#22c55e,#16a34a);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(34,197,94,0.4);
+      transition: transform 0.1s;
+      letter-spacing: 0.04em;
+    }
+    .auto-btn.running { background: linear-gradient(90deg,#ef4444,#dc2626); box-shadow: 0 4px 14px rgba(239,68,68,0.4); }
+    .auto-btn:hover { transform: translateY(-1px); }
+
+    .reset-btn {
+      padding: 10px 26px;
+      font-size: 0.9rem; font-weight: 700;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50px; cursor: pointer;
+      background: transparent; color: #fff;
+      letter-spacing: 0.04em;
+      transition: background 0.2s;
+    }
+    .reset-btn:hover { background: rgba(255,255,255,0.1); }
+
+    /* ── Bingo Flash ── */
+    .bingo-flash {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%,-50%) scale(0);
+      background: rgba(15,20,50,0.92);
+      border: 3px solid #f7c948;
+      border-radius: 20px;
+      padding: 26px 48px;
+      text-align: center;
+      z-index: 200;
+      pointer-events: none;
+      backdrop-filter: blur(10px);
+    }
+    .bingo-flash.show { animation: flashAnim 2.4s ease forwards; }
+    @keyframes flashAnim {
+      0%   { transform: translate(-50%,-50%) scale(0.35); opacity: 0; }
+      18%  { transform: translate(-50%,-50%) scale(1.06); opacity: 1; }
+      28%  { transform: translate(-50%,-50%) scale(1); }
+      72%  { transform: translate(-50%,-50%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%,-50%) scale(0.75); opacity: 0; }
+    }
+    .flash-medal { font-size: 2.8rem; line-height: 1.1; }
+    .flash-name  { font-size: 1.7rem; font-weight: 900; letter-spacing: 0.08em; }
+    .flash-text  { font-size: 1rem; opacity: 0.8; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+  <h1>🎱 BINGO</h1>
+
+  <!-- Draw -->
+  <div class="draw-area">
+    <div class="current-ball empty" id="currentBall">
+      <span class="ball-letter" id="ballLetter"></span>
+      <span class="ball-number" id="ballNumber">?</span>
+    </div>
+    <button class="draw-btn" id="drawBtn" onclick="drawNumber()">Draw</button>
+    <div class="remaining" id="remaining">75 balls remaining</div>
+  </div>
+
+  <!-- History -->
+  <div class="history-wrap">
+    <div class="section-label">Called Numbers</div>
+    <div class="history-balls" id="historyBalls"></div>
+  </div>
+
+  <!-- Rankings (appears on first bingo) -->
+  <div class="rankings" id="rankings">
+    <div class="section-label">Rankings</div>
+    <div class="rank-list" id="rankList"></div>
+  </div>
+
+  <!-- 4 Cards -->
+  <div class="cards-grid" id="cardsGrid"></div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="auto-btn" id="autoBtn" onclick="toggleAuto()">Auto ▶</button>
+    <button class="reset-btn" onclick="resetGame()">New Game</button>
+  </div>
+
+  <!-- Bingo Flash Overlay -->
+  <div class="bingo-flash" id="bingoFlash">
+    <div class="flash-medal" id="flashMedal"></div>
+    <div class="flash-name"  id="flashName" ></div>
+    <div class="flash-text"  id="flashText" ></div>
+  </div>
+
+  <script>
+    // ── Config ─────────────────────────────────────────────
+    const PLAYERS = [
+      { name:'Yoshi', color:'#4ade80', border:'#22c55e', gradient:'linear-gradient(135deg,#4ade80,#22c55e)', rgb:'34,197,94'  },
+      { name:'Mako',  color:'#60a5fa', border:'#3b82f6', gradient:'linear-gradient(135deg,#93c5fd,#3b82f6)', rgb:'59,130,246' },
+      { name:'Naomi', color:'#f472b6', border:'#ec4899', gradient:'linear-gradient(135deg,#f9a8d4,#ec4899)', rgb:'236,72,153' },
+      { name:'Sam',   color:'#fbbf24', border:'#f59e0b', gradient:'linear-gradient(135deg,#fde68a,#f59e0b)', rgb:'245,158,11' },
+    ];
+    const COLS    = ['B','I','N','G','O'];
+    const RANGES  = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+    const CENTER  = 12;
+    const MEDALS  = ['🥇','🥈','🥉','4th'];
+
+    const BALL_THEME = {
+      B:{ a:'#93c5fd',b:'#3b82f6',shadow:'59,130,246'   },
+      I:{ a:'#f9a8d4',b:'#ec4899',shadow:'236,72,153'   },
+      N:{ a:'#86efac',b:'#22c55e',shadow:'34,197,94'    },
+      G:{ a:'#fde68a',b:'#f59e0b',shadow:'245,158,11'   },
+      O:{ a:'#fca5a5',b:'#ef4444',shadow:'239,68,68'    },
+    };
+
+    // ── State ───────────────────────────────────────────────
+    let cards     = [];   // [{card, marked, bingoLines, bingoRank}]
+    let pool      = [];
+    let drawn     = [];
+    let rankings  = [];   // player indices ordered by first bingo
+    let autoTimer = null;
+    let flashTimer= null;
+
+    // ── Init ────────────────────────────────────────────────
+    function init() {
+      cards    = PLAYERS.map(() => ({
+        card:       makeCard(),
+        marked:     Array(25).fill(false).map((_,i) => i === CENTER),
+        bingoLines: new Set(),
+        bingoRank:  null,
+      }));
+      pool     = shuffle(range(1,75));
+      drawn    = [];
+      rankings = [];
+
+      renderCards();
+      document.getElementById('historyBalls').innerHTML = '';
+      document.getElementById('rankList').innerHTML = '';
+      document.getElementById('rankings').classList.remove('visible');
+      const ball = document.getElementById('currentBall');
+      ball.className = 'current-ball empty';
+      document.getElementById('ballLetter').textContent = '';
+      document.getElementById('ballNumber').textContent = '?';
+      ball.style.background = '';
+      ball.style.boxShadow  = '';
+      updateUI();
+    }
+
+    function makeCard() {
+      const card = Array(25).fill(0);
+      for (let col = 0; col < 5; col++) {
+        const [lo,hi] = RANGES[col];
+        const nums = shuffle(range(lo,hi)).slice(0,5);
+        for (let row = 0; row < 5; row++) {
+          const idx = row*5+col;
+          if (idx !== CENTER) card[idx] = nums[row];
+        }
+      }
+      return card;
+    }
+
+    // ── Render Cards ────────────────────────────────────────
+    function renderCards() {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+      PLAYERS.forEach((p, pi) => {
+        const c = cards[pi];
+        const wrap = document.createElement('div');
+        wrap.className = 'player-card';
+        wrap.id = `card-${pi}`;
+        wrap.style.setProperty('--p-color',    p.color);
+        wrap.style.setProperty('--p-border',   p.border);
+        wrap.style.setProperty('--p-rgb',      p.rgb);
+        wrap.style.setProperty('--p-gradient', p.gradient);
+
+        // Header
+        const hdr = document.createElement('div');
+        hdr.className = 'card-header';
+        hdr.innerHTML = `
+          <div class="p-name">${p.name}</div>
+          <div class="p-status">
+            <span class="p-rank"  id="rank-${pi}"></span>
+            <span class="p-lines" id="lines-${pi}"></span>
+          </div>`;
+        wrap.appendChild(hdr);
+
+        // BINGO letters
+        const cols = document.createElement('div');
+        cols.className = 'bingo-cols';
+        cols.innerHTML = COLS.map(l=>`<span>${l}</span>`).join('');
+        wrap.appendChild(cols);
+
+        // 5×5 grid
+        const g = document.createElement('div');
+        g.className = 'bingo-grid';
+        for (let i = 0; i < 25; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell' + (i === CENTER ? ' free' : '');
+          cell.dataset.idx = i;
+          cell.textContent = i === CENTER ? 'FREE' : c.card[i];
+          if (i !== CENTER && c.marked[i]) cell.classList.add('marked');
+          g.appendChild(cell);
+        }
+        wrap.appendChild(g);
+        grid.appendChild(wrap);
+      });
+    }
+
+    // ── Draw ────────────────────────────────────────────────
+    function drawNumber() {
+      if (!pool.length) return;
+      const num  = pool.pop();
+      drawn.push(num);
+
+      const colI = RANGES.findIndex(([lo,hi]) => num >= lo && num <= hi);
+      const col  = COLS[colI];
+      const bt   = BALL_THEME[col];
+
+      // Animate ball
+      const ballEl = document.getElementById('currentBall');
+      ballEl.className = 'current-ball';
+      ballEl.style.background  = `radial-gradient(circle at 35% 35%, rgba(255,255,255,0.45) 0%, ${bt.a} 40%, ${bt.b} 100%)`;
+      ballEl.style.boxShadow   = `0 0 26px rgba(${bt.shadow},0.5), 0 4px 12px rgba(0,0,0,0.5)`;
+      document.getElementById('ballLetter').textContent = col;
+      document.getElementById('ballNumber').textContent = num;
+      void ballEl.offsetWidth;
+      ballEl.classList.add('pop');
+
+      // History
+      const hb = document.createElement('div');
+      hb.className = `h-ball ${col}`;
+      hb.innerHTML = `<span class="hl">${col}</span><span class="hn">${num}</span>`;
+      document.getElementById('historyBalls').prepend(hb);
+
+      // Mark all 4 cards
+      cards.forEach((c, pi) => {
+        for (let i = 0; i < 25; i++) {
+          if (c.card[i] === num && !c.marked[i]) {
+            c.marked[i] = true;
+            const el = document.querySelector(`#card-${pi} .cell[data-idx="${i}"]`);
+            if (el) {
+              el.classList.add('marked','mark-pop');
+              el.addEventListener('animationend', () => el.classList.remove('mark-pop'), {once:true});
+            }
+          }
+        }
+        checkBingo(pi);
+      });
+
+      updateUI();
+    }
+
+    // ── Bingo Check ─────────────────────────────────────────
+    function checkBingo(pi) {
+      const c = cards[pi];
+      for (const [key, idxs] of getLines()) {
+        if (c.bingoLines.has(key)) continue;
+        if (idxs.every(i => c.marked[i])) {
+          c.bingoLines.add(key);
+          idxs.forEach(i => {
+            const el = document.querySelector(`#card-${pi} .cell[data-idx="${i}"]`);
+            if (el) el.classList.add('bingo-line');
+          });
+
+          if (c.bingoLines.size === 1 && c.bingoRank === null) {
+            c.bingoRank = rankings.length + 1;
+            rankings.push(pi);
+            document.getElementById(`card-${pi}`).classList.add('has-bingo');
+            showFlash(pi);
+          }
+
+          updatePlayerStatus(pi);
+          updateRankingsPanel();
+        }
+      }
+    }
+
+    function updatePlayerStatus(pi) {
+      const c   = cards[pi];
+      const ri  = rankings.indexOf(pi);
+      document.getElementById(`rank-${pi}`).textContent  = ri >= 0 ? MEDALS[ri] : '';
+      document.getElementById(`lines-${pi}`).textContent =
+        c.bingoLines.size > 0 ? `${c.bingoLines.size} line${c.bingoLines.size > 1 ? 's':''}` : '';
+    }
+
+    function updateRankingsPanel() {
+      if (!rankings.length) return;
+      document.getElementById('rankings').classList.add('visible');
+      const list = document.getElementById('rankList');
+      list.innerHTML = '';
+      PLAYERS.forEach((p, pi) => {
+        const c  = cards[pi];
+        const ri = rankings.indexOf(pi);
+        const item = document.createElement('div');
+        item.className = 'rank-item';
+        item.style.color = p.color;
+        item.innerHTML =
+          `<span>${ri >= 0 ? MEDALS[ri] : '—'}</span>`+
+          `<span>${p.name}</span>`+
+          `<span class="ri-lines">${c.bingoLines.size > 0 ? `(${c.bingoLines.size}L)`:''}</span>`;
+        list.appendChild(item);
+      });
+    }
+
+    // ── Flash ───────────────────────────────────────────────
+    function showFlash(pi) {
+      const p   = PLAYERS[pi];
+      const ri  = rankings.indexOf(pi);
+      const el  = document.getElementById('bingoFlash');
+      document.getElementById('flashMedal').textContent = MEDALS[ri];
+      document.getElementById('flashName').textContent  = p.name;
+      document.getElementById('flashText').textContent  = 'BINGO!';
+      document.getElementById('flashName').style.color  = p.color;
+      el.style.borderColor = p.border;
+      if (flashTimer) clearTimeout(flashTimer);
+      el.className = 'bingo-flash';
+      void el.offsetWidth;
+      el.className = 'bingo-flash show';
+      flashTimer = setTimeout(() => { el.className = 'bingo-flash'; }, 2500);
+    }
+
+    // ── Auto ────────────────────────────────────────────────
+    function toggleAuto() {
+      const btn = document.getElementById('autoBtn');
+      if (autoTimer) {
+        clearInterval(autoTimer); autoTimer = null;
+        btn.textContent = 'Auto ▶';
+        btn.classList.remove('running');
+      } else {
+        if (!pool.length) return;
+        btn.textContent = 'Stop ■';
+        btn.classList.add('running');
+        drawNumber();
+        autoTimer = setInterval(() => {
+          if (!pool.length) { stopAuto(); return; }
+          drawNumber();
+        }, 1800);
+      }
+    }
+
+    function stopAuto() {
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+      const btn = document.getElementById('autoBtn');
+      btn.textContent = 'Auto ▶';
+      btn.classList.remove('running');
+    }
+
+    function resetGame() { stopAuto(); init(); }
+
+    // ── Helpers ─────────────────────────────────────────────
+    function updateUI() {
+      const n = pool.length;
+      document.getElementById('remaining').textContent = `${n} ball${n !== 1 ? 's':''} remaining`;
+      document.getElementById('drawBtn').disabled = n === 0;
+    }
+
+    function getLines() {
+      const m = new Map();
+      for (let r = 0; r < 5; r++) m.set(`r${r}`, [r*5,r*5+1,r*5+2,r*5+3,r*5+4]);
+      for (let c = 0; c < 5; c++) m.set(`c${c}`, [c,5+c,10+c,15+c,20+c]);
+      m.set('d1',[0,6,12,18,24]);
+      m.set('d2',[4,8,12,16,20]);
+      return m;
+    }
+
+    function range(lo,hi) { return Array.from({length:hi-lo+1},(_,i)=>lo+i); }
+    function shuffle(a) {
+      for (let i=a.length-1;i>0;i--) {
+        const j=Math.floor(Math.random()*(i+1));
+        [a[i],a[j]]=[a[j],a[i]];
+      }
+      return a;
+    }
+
+    init();
+  </script>
+</body>
+</html>
